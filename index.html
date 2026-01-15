@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>MOSTEIROS - Legado dos Anciões</title>
+<style>
+:root{
+  --jade:#00ff88; --ametista:#bf40ff; --bg:#020202;
+  --bg-panel: #111;
+  --sel:#ffcc00; --cap:rgba(255, 0, 0, 0.4);
+  --sidebar-w: 220px;
+  --honra-cor: #ffcc00; /* Cor dourada para a Honra */
+}
+
+body{
+  margin:0; background:var(--bg); color:#eee; overflow: hidden;
+  font-family: 'Segoe UI', sans-serif; display:flex; height: 100vh;
+}
+
+/* --- ESTRUTURA LOBBY --- */
+#sidebar {
+  width: var(--sidebar-w); background: #000;
+  display: flex; flex-direction: column; border-right: 1px solid #333;
+  padding: 20px 0; z-index: 1000;
+}
+.logo-sidebar { font-weight: bold; font-size: 20px; text-align: center; color: var(--jade); letter-spacing: 5px; margin-bottom: 30px; }
+.nav-item {
+  padding: 15px 25px; cursor: pointer; transition: 0.3s;
+  display: flex; align-items: center; gap: 10px; color: #888;
+}
+.nav-item:hover, .nav-item.active { background: #1a1a1a; color: #fff; border-left: 4px solid var(--jade); }
+
+main { flex: 1; position: relative; display: flex; justify-content: center; align-items: center; }
+.view { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; }
+.view.active { display: flex; }
+
+.card-lobby { background: var(--bg-panel); padding: 30px; border-radius: 12px; border: 1px solid #333; min-width: 400px; }
+.btn-play { 
+  display: block; width: 100%; padding: 15px; margin: 10px 0; border: 2px solid var(--jade); 
+  background: transparent; color: var(--jade); font-weight: bold; cursor: pointer; border-radius: 5px;
+}
+.btn-play:hover { background: var(--jade); color: #000; }
+
+/* --- CSS ORIGINAL DO JOGO --- */
+#gridElementos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 25px; }
+.btnElem { padding: 12px; border: 1px solid #444; background: #111; color: #fff; cursor: pointer; border-radius: 6px; font-weight: bold; }
+#container{ display:none; gap:20px; align-items: flex-start; }
+#painel{ min-width:200px; background: #111; padding: 20px; border-radius: 12px; border: 1px solid #333; text-align: center; }
+
+#tabuleiro{ 
+    display:grid; grid-template-columns:repeat(9,60px); grid-template-rows:repeat(9,60px); 
+    border:8px solid #222; background: #000; transition: all 1.5s ease-in-out;
+}
+.fase-adulta-tabuleiro { border-color: var(--sel) !important; box-shadow: 0 0 20px rgba(255, 204, 0, 0.4); }
+.fase-ancia-tabuleiro { border-color: cyan !important; box-shadow: 0 0 40px rgba(0, 255, 255, 0.6); }
+
+.casa{ width:60px; height:60px; display:flex; justify-content:center; align-items:center; cursor: pointer; position: relative; }
+.jade-c{ background: #08120d; }
+.amet-c{ background: #120812; }
+.selecionada { background: rgba(255, 204, 0, 0.2) !important; box-shadow: inset 0 0 15px var(--sel); z-index: 5; }
+.movimento::after { content:''; width:12px; height:12px; background:rgba(255,255,255,0.4); border-radius:50%; }
+.captura { background: rgba(255, 0, 0, 0.3) !important; box-shadow: inset 0 0 15px #f00; }
+
+.peca{ width:100%; height:100%; display: flex; justify-content: center; align-items: center; pointer-events: none; transition: all 0.5s ease; }
+.peca img { width: 90%; height: 90%; object-fit: contain; }
+.peca[data-time="jade"] img { filter: drop-shadow(0 0 5px var(--jade)); }
+.peca[data-time="ametista"] img { filter: drop-shadow(0 0 5px var(--ametista)); }
+
+.bebe-escala { transform: scale(0.75); }
+.adulto-aura { transform: scale(0.95); }
+.anciao-aura { animation: pulsar 1.5s infinite ease-in-out; }
+
+@keyframes pulsar { 0%, 100% { transform: scale(1.0); } 50% { transform: scale(1.15); } }
+
+/* HISTÓRICO E INFO */
+.txt-honra { color: var(--honra-cor); font-weight: bold; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+th, td { padding: 10px; text-align: left; border-bottom: 1px solid #333; }
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+    <div class="logo-sidebar">MOSTEIROS</div>
+    <div class="nav-item active" onclick="showView('v-lobby', this)">🏰 Jogar</div>
+    <div class="nav-item" onclick="showView('v-profile', this)">👤 Perfil</div>
+    <div class="nav-item" onclick="showView('v-history', this)">📜 Histórico</div>
+</nav>
+
+<main>
+    <div id="v-lobby" class="view active">
+        <div class="card-lobby">
+            <h2 style="letter-spacing: 5px; text-align: center;">TEMPLO CENTRAL</h2>
+            <p style="text-align: center;">Sua Honra: <span id="honra-lobby" class="txt-honra">0</span></p>
+            <button class="btn-play" onclick="startFlow()">🎮 JOGAR CONTRA BOT</button>
+            <button class="btn-play" onclick="simularOnline()">🌐 JOGAR ONLINE</button>
+        </div>
+    </div>
+
+    <div id="v-elements" class="view">
+        <div class="card-lobby" style="text-align: center;">
+            <h3 id="msgIA" style="color:var(--ametista)">AMETISTA ESCOLHENDO...</h3>
+            <h2>ESCOLHA SEU ELEMENTO</h2>
+            <div id="gridElementos"></div>
+        </div>
+    </div>
+
+    <div id="v-game" class="view">
+        <div id="container" style="display: flex;">
+            <div id="painel">
+              <h2 id="displayTurno" style="color:var(--jade)">JADE</h2>
+              <h3 id="numRodada">Rodada: 1</h3>
+              <p id="faseTxt" style="color: #666;">FASE: JUVENIL</p>
+              <hr style="border:1px solid #333; margin:15px 0">
+              <p>JADE: <br><b id="txtJadeEl">-</b></p>
+              <p>AMETISTA: <br><b id="txtAmetEl">-</b></p>
+              <button onclick="desistir()" style="background:transparent; color:#f44; border:1px solid #f44; cursor:pointer; margin-top:20px; padding: 10px; border-radius: 5px;">Desistir (-1 Honra)</button>
+            </div>
+            <div id="tabuleiro"></div>
+        </div>
+    </div>
+
+    <div id="v-profile" class="view">
+        <div class="card-lobby">
+            <h2>Seu Perfil</h2>
+            <p><strong>Honra:</strong> <span id="honra-prof" class="txt-honra">0</span></p>
+            <p><strong>Vitórias:</strong> <span id="wins-prof" style="color:var(--jade)">0</span></p>
+            <p><strong>Derrotas:</strong> <span id="losses-prof" style="color:#f44">0</span></p>
+        </div>
+    </div>
+
+    <div id="v-history" class="view">
+        <div class="card-lobby">
+            <h2>Histórico de Partidas</h2>
+            <table id="tableHistory">
+                <thead><tr><th>Oponente</th><th>Resultado</th><th>Honra</th></tr></thead>
+                <tbody id="histBody"></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script>
+// --- SISTEMA DE DADOS ---
+let dados = JSON.parse(localStorage.getItem('mosteiros_save')) || {
+    wins: 0, losses: 0, honra: 10, history: []
+};
+
+function salvarDados() {
+    localStorage.setItem('mosteiros_save', JSON.stringify(dados));
+    atualizarDisplays();
+}
+
+function atualizarDisplays() {
+    document.getElementById('honra-lobby').innerText = dados.honra;
+    document.getElementById('honra-prof').innerText = dados.honra;
+    document.getElementById('wins-prof').innerText = dados.wins;
+    document.getElementById('losses-prof').innerText = dados.losses;
+    
+    const body = document.getElementById('histBody');
+    body.innerHTML = "";
+    dados.history.slice(-5).reverse().forEach(h => {
+        body.innerHTML += `<tr><td>${h.opp}</td><td style="color:${h.res=='Vitória'? 'var(--jade)':'#f44'}">${h.res}</td><td>${h.h}</td></tr>`;
+    });
+}
+
+// --- VARIÁVEIS DO JOGO (ORIGINAIS) ---
+const elementos = ["Água", "Terra", "Fogo", "Ar", "Relâmpago", "Luz", "Sombra"];
+const coresEl = { "Água": "#0088ff", "Terra": "#8b4513", "Fogo": "#ff2200", "Ar": "#aaffff", "Relâmpago": "#a020f0", "Luz": "#ffffff", "Sombra": "#444" };
+let B = [], turno = "jade", rodada = 1, sel = null, moves = [], bloqueado = false;
+let elJade, elAmetista, playerTime = "jade", iaTime = "ametista";
+
+function showView(viewId, btn) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(viewId).classList.add('active');
+    if(btn) {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        btn.classList.add('active');
+    }
+}
+
+function startFlow() {
+    showView('v-elements');
+    elAmetista = elementos[Math.floor(Math.random()*elementos.length)];
+    document.getElementById("msgIA").innerText = `AMETISTA ESCOLHEU: ${elAmetista.toUpperCase()}`;
+    const grid = document.getElementById("gridElementos"); grid.innerHTML = "";
+    elementos.forEach(el => {
+        const b = document.createElement("button"); b.className = "btnElem"; b.innerText = el; b.style.color = coresEl[el];
+        if(el === elAmetista) b.disabled = true;
+        b.onclick = () => { elJade = el; iniciar(); };
+        grid.appendChild(b);
+    });
+}
+
+function simularOnline() {
+    alert("Procurando oponente... (Simulando partida Online)");
+    setTimeout(startFlow, 1000);
+}
+
+function finalizarPartida(vitoria) {
+    if(vitoria) {
+        dados.wins++;
+        dados.honra += 1;
+        alert("VITÓRIA! +1 Honra");
+        dados.history.push({opp: "Mestre Arcaico", res: "Vitória", h: "+1"});
+    } else {
+        dados.losses++;
+        dados.honra -= 1;
+        alert("DERROTA! -1 Honra");
+        dados.history.push({opp: "Mestre Arcaico", res: "Derrota", h: "-1"});
+    }
+    salvarDados();
+    showView('v-lobby');
+}
+
+function desistir() {
+    if(confirm("Tem certeza que deseja abandonar a partida? Você perderá 1 de Honra.")) {
+        finalizarPartida(false);
+    }
+}
+
+// --- LÓGICA DE SPRITES E MOVIMENTAÇÃO (SUA ORIGINAL) ---
+
+function gerarSprite(tipo, time) {
+    const pasta = "sprites/";
+    const tratar = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const el = tratar(time === "jade" ? elJade : elAmetista);
+    let estagio = rodada >= 21 ? "ancia" : (rodada >= 13 ? "adulto" : "juvenil");
+    
+    if (tipo === "espirito" || tipo === "titan") {
+        return `<img src="${pasta}espirito_${el}_${estagio}.png" alt="${tipo}" onerror="this.style.display='none'">`;
+    } else {
+        let tFixo = tipo === "guardia" ? "guardiao" : tipo.toLowerCase();
+        return `<img src="${pasta}${tFixo}_${time}.png" onerror="this.onerror=null; this.src='${pasta}${tFixo}.png';">`;
+    }
+}
+
+function getValidMoves(r, c, p) {
+    let m = []; if(p.tipo === "altar") return [];
+    const isAdulto = rodada >= 13, isAnciao = rodada >= 21 && p.tipo === "titan", el = p.time === "jade" ? elJade : elAmetista;
+    const diag = [[-1,-1],[-1,1],[1,-1],[1,1]], orto = [[-1,0],[1,0],[0,-1],[0,1]], cavalo = [[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[1,-2],[-1,2],[1,2]];
+    
+    if (isAnciao) {
+        switch(el) {
+            case "Água": [...diag, ...orto].forEach(d => { for(let i=1;i<=2;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao") m.push({r:nr,c:nc}); } } }); break;
+            case "Terra": 
+                orto.forEach(d => { for(let i=1;i<=2;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } });
+                diag.forEach(d => { let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); } });
+                break;
+            case "Ar":
+                diag.forEach(d => { for(let i=1;i<=2;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } });
+                orto.forEach(d => { let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); } });
+                break;
+            case "Relâmpago":
+                orto.forEach(d => { for(let i=1;i<=2;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } });
+                cavalo.forEach(d => {
+                    let rL = Math.abs(d[0])===2?d[0]:0, cL = Math.abs(d[1])===2?d[1]:0;
+                    let r1=r+(rL/2||0), c1=c+(cL/2||0), r2=r+rL, c2=c+cL;
+                    if(r2>=0&&r2<9&&c2>=0&&c2<9 && !B[r1][c1] && !B[r2][c2]){
+                        let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); }
+                    }
+                });
+                break;
+            case "Fogo":
+                diag.forEach(d => { for(let i=1;i<=2;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } });
+                cavalo.forEach(d => {
+                    let rD=d[0]>0?1:-1, cD=d[1]>0?1:-1;
+                    if(r+rD>=0&&r+rD<9&&c+cD>=0&&c+cD<9 && !B[r+rD][c+cD]){
+                        let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); }
+                    }
+                });
+                break;
+            case "Luz": diag.forEach(d => { for(let i=1;i<=3;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } }); break;
+            case "Sombra": orto.forEach(d => { for(let i=1;i<=3;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } }); break;
+        }
+        return m;
+    }
+
+    if (p.tipo === "espirito" || (p.tipo === "titan" && isAdulto)) {
+        if (!isAdulto) {
+            let dS = (["Ar", "Fogo", "Luz"].includes(el)) ? diag : (el === "Água" ? (p.time === "jade" ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]]) : orto);
+            dS.forEach(d => { let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao") m.push({r:nr,c:nc}); } });
+        } else {
+            if(el === "Água"){
+                diag.forEach(d => { let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time&&al.tipo!=="guardiao") m.push({r:nr,c:nc}); } });
+                orto.forEach(d => { let nr2=r+d[0]*2, nc2=c+d[1]*2; if(nr2>=0&&nr2<9&&nc2>=0&&nc2<9&&!B[r+d[0]][c+d[1]]){ let al2=B[nr2][nc2]; if(!al2||al2.time!==p.time&&al2.tipo!=="guardiao") m.push({r:nr2,c:nc2}); } });
+            } else {
+                let ds = (["Ar", "Fogo", "Luz"].includes(el)) ? diag : orto;
+                ds.forEach(d => { for(let i=1;i<=2;i++){ let nr=r+d[0]*i, nc=c+d[1]*i; if(nr<0||nr>8||nc<0||nc>8)break; let al=B[nr][nc]; if(al){ if(al.time!==p.time&&al.tipo!=="guardiao")m.push({r:nr,c:nc}); break; } m.push({r:nr,c:nc}); } });
+            }
+        }
+    } else {
+        const dH = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+        dH.forEach(d => { let nr=r+d[0], nc=c+d[1]; if(nr>=0&&nr<9&&nc>=0&&nc<9){ let al=B[nr][nc]; if(!al||al.time!==p.time){ if(p.tipo==="guardiao"){ let aR=p.time==="jade"?8:0; if(Math.abs(nr-aR)>1||Math.abs(nc-4)>1)return; } m.push({r:nr,c:nc}); } } });
+        if(p.tipo==="monge"&&!p.moveu){ let dr=p.time==="jade"?-1:1; if(r+dr>=0&&r+dr<9&&!B[r+dr][c]&&r+dr*2>=0&&r+dr*2<9&&!B[r+dr*2][c])m.push({r:r+dr*2,c:c}); }
+    }
+    return m;
+}
+
+function mover(r1, c1, r2, c2) {
+    const p = B[r1][c1]; const alvo = B[r2][c2];
+    if(alvo && (alvo.tipo === "monge" || alvo.tipo === "abade")) { 
+        for(let r=0; r<9; r++) for(let c=0; c<9; c++) if(B[r][c]?.idV === alvo.idV) B[r][c] = null; 
+    }
+    if(alvo?.tipo === "altar") { finalizarPartida(true); return; }
+    p.moveu = true; B[r2][c2] = p; B[r1][c1] = null;
+    if(turno === "ametista") { 
+        rodada++; 
+        document.getElementById("numRodada").innerText = "Rodada: " + rodada;
+        if(rodada >= 21) { document.getElementById("tabuleiro").className = "fase-ancia-tabuleiro"; } 
+        else if(rodada >= 13) { document.getElementById("tabuleiro").className = "fase-adulta-tabuleiro"; }
+    }
+    turno = (turno === "jade" ? "ametista" : "jade");
+    document.getElementById("displayTurno").innerText = turno.toUpperCase();
+    document.getElementById("displayTurno").style.color = (turno === "jade" ? "var(--jade)" : "var(--ametista)");
+    sel = null; moves = []; if(turno === iaTime) { bloqueado = true; setTimeout(iaJoga, 600); } else { bloqueado = false; }
+    render();
+}
+
+function render() {
+    const tab = document.getElementById("tabuleiro"); tab.innerHTML = "";
+    for(let r=0; r<9; r++) for(let c=0; c<9; c++) {
+        const d = document.createElement("div"); d.className = `casa ${(r+c)%2 ? 'jade-c' : 'amet-c'}`;
+        if(sel?.r === r && sel?.c === c) d.classList.add("selecionada");
+        if(moves.some(m => m.r === r && m.c === c)) d.classList.add(B[r][c] ? "captura" : "movimento");
+        if(B[r][c]) {
+            const pDiv = document.createElement("div"); pDiv.className = "peca"; pDiv.dataset.time = B[r][c].time;
+            if (B[r][c].tipo === "espirito" || B[r][c].tipo === "titan") {
+                if(rodada >= 21 && B[r][c].tipo === "titan") pDiv.classList.add("anciao-aura");
+                else if(rodada >= 13) pDiv.classList.add("adulto-aura");
+                else pDiv.classList.add("bebe-escala");
+            }
+            pDiv.innerHTML = gerarSprite(B[r][c].tipo, B[r][c].time); d.appendChild(pDiv);
+        }
+        d.onclick = () => { if(bloqueado || turno !== playerTime) return; if(B[r][c]?.time === playerTime) { sel = {r, c}; moves = getValidMoves(r, c, B[r][c]); } else if(sel && moves.some(m => m.r === r && m.c === c)) mover(sel.r, sel.c, r, c); else { sel = null; moves = []; } render(); };
+        tab.appendChild(d);
+    }
+}
+
+function iaJoga() {
+    let lista = [];
+    for(let r=0; r<9; r++) for(let c=0; c<9; c++) if(B[r][c]?.time === iaTime) {
+        getValidMoves(r,c,B[r][c]).forEach(m => {
+            let s = B[m.r][m.c] ? 10 : 0; if(B[m.r][m.c]?.tipo === "altar") s = 1000;
+            if(B[m.r][m.c]?.tipo === "altar") { finalizarPartida(false); return; } // IA Ganhou
+            lista.push({r1:r, c1:c, r2:m.r, c2:m.c, s: s + (Math.random()*2)});
+        });
+    }
+    if(lista.length) { lista.sort((a,b) => b.s - a.s); let j = lista[0]; mover(j.r1, j.c1, j.r2, j.c2); }
+}
+
+function iniciar() {
+    document.getElementById("txtJadeEl").innerText = elJade.toUpperCase();
+    document.getElementById("txtAmetEl").innerText = elAmetista.toUpperCase();
+    showView('v-game');
+    setup();
+}
+
+function P(tipo, time, idV) { return { tipo, time, idV, moveu: false }; }
+
+function setup() {
+    rodada = 1; turno = "jade";
+    B = [...Array(9)].map(() => Array(9).fill(null));
+    B[0][4]=P("altar","ametista"); B[8][4]=P("altar","jade"); B[1][4]=P("guardiao","ametista"); B[7][4]=P("guardiao","jade");
+    B[0][3]=P("abade","ametista","A1"); B[0][5]=P("titan","ametista","A1"); B[8][3]=P("abade","jade","J1"); B[8][5]=P("titan","jade","J1");
+    [2,3,5,6].forEach((c, i) => { B[1][c]=P("monge","ametista","MA"+i); B[0][c>4?c+1:c-1]=P("espirito","ametista","MA"+i); B[7][c]=P("monge","jade","MJ"+i); B[8][c>4?c+1:c-1]=P("espirito","jade","MJ"+i); });
+    render();
+}
+
+atualizarDisplays();
+</script>
+</body>
+</html>
